@@ -1,0 +1,10 @@
+const C='mi2027-v1';
+const CORE=['./','manifest.webmanifest','icon-192.png','https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js','https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js',...['app','auth','firestore'].map(m=>`https://www.gstatic.com/firebasejs/11.10.0/firebase-${m}-compat.js`)];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.allSettled(CORE.map(u=>c.add(u)))))});
+self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
+if(r.method!='GET'||!(u.origin==location.origin||['cdn.jsdelivr.net','www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'].includes(u.hostname)))return;
+const key=r.mode=='navigate'?'./':r;
+const net=fetch(r).then(async res=>{if(res.ok||res.type=='opaque')await(await caches.open(C)).put(key,res.clone());return res});
+e.waitUntil(net.catch(()=>{}));
+e.respondWith(caches.match(key).then(hit=>hit||net))});
