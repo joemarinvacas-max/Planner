@@ -81,6 +81,10 @@ main:has(.wk),main:has(.mo){max-width:none}
 #v .agua{grid-column:1/-1}
 #v .exam{text-align:center}.exam b{font:italic 400 4.5rem/1.1 'Instrument Serif',serif;color:var(--acc)}.exam span{margin-left:8px}
 .tl{height:4px;border-radius:2px;background:#ffffff26;margin:14px 6px 6px}.tl i{display:block;height:100%;border-radius:2px;background:var(--acc);position:relative}.tl i::after{content:"";position:absolute;right:-6px;top:-4px;width:12px;height:12px;border-radius:50%;background:var(--acc)}.tlx{display:flex;justify-content:space-between;color:var(--soft)}
+.tags select{width:auto;max-width:100%}
+.sc{border-top:3px solid var(--c)!important;display:flex;flex-direction:column;gap:6px;text-align:left}.sh{display:flex;justify-content:space-between;gap:8px;color:var(--c)}
+.jars{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:34px;color:var(--c)}.jars i{width:22px;height:30px;border:1.5px solid var(--c);border-radius:3px 3px 9px 9px}.jars i.ok{background:var(--c)}.ln{flex:1;height:1px;background:var(--c)}
+.exs{margin:14px 0}.ex{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:6px 0}.ex b{font-size:1.8rem;color:var(--acc);min-width:2ch}.pts{display:flex;gap:4px;margin-left:auto}.pts i{width:9px;height:9px;border-radius:50%;border:1px solid var(--acc)}.pts i.ok{background:var(--acc)}
 </style></head><body>
 <nav id="nav"></nav><main><p id="st">Cargando tus datos…</p><div id="v"></div></main>
 <script defer src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
@@ -91,7 +95,7 @@ main:has(.wk),main:has(.mo){max-width:none}
 <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore-compat.js"></script>
 <script>
-const V=['Inicio','Semana','Mes','Selectividad','Viajes y metas','Enfoque','Mi nota de acceso'];
+const V=['Inicio','Semana','Mes','Bachillerato','Viajes y metas','Enfoque','Mi nota de acceso'];
 let sub=null,top_=null,notes=null,S={},view=0,ready=false,ref=null,busy=false,dirty=false,month=new Date(),sel,left=1500,end=0;
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -99,9 +103,9 @@ sel=iso(new Date());
 const DEF={cuidado:['2 litros de agua','Vitaminas','Gym','Agradecer'],subj:['Catalán','Castellano','Inglés','Historia de la filosofía','Historia de España','Historia del arte','Geografía','Funcionament de l’empresa','Matemáticas aplicadas'].map(t=>t)};
 const list=k=>S[k]||(DEF[k]||[]).map(t=>({t}));
 const TAGS={examen:'Examen',tarea:'Tarea',entrega:'Entrega',evento:'Evento'};let curTag='examen',dur=25,seen='';
-const mk=(t,el)=>({t,id:'t'+Date.now().toString(36),...(el.dataset.tag?{tag:curTag}:{})});
+const mk=(t,el)=>({t,id:'t'+Date.now().toString(36),...(el.dataset.tag?{tag:curTag,...(curSub?{s:curSub}:{})}:{})});
 const quick=k=>box(k,'Día '+k.slice(3).split('-').reverse().join('/'),'Escribe qué es').replace(`data-add="${k}"`,`data-add="${k}" data-tag="1"`);
-const tagRow=()=>'<div class="tags">'+Object.entries(TAGS).map(([i,n])=>`<button class="tg-${i} ${i==curTag?'on':''}" data-tg="${i}" onmousedown="event.preventDefault()">${n}</button>`).join('')+'</div>';
+const tagRow=()=>'<div class="tags">'+Object.entries(TAGS).map(([i,n])=>`<button class="tg-${i} ${i==curTag?'on':''}" data-tg="${i}" onmousedown="event.preventDefault()">${n}</button>`).join('')+'<select data-subsel aria-label="Asignatura"><option value="">Sin asignatura</option>'+list('subj').map(x=>`<option ${x.t==curSub?'selected':''}>${esc(x.t)}</option>`).join('')+'</select></div>';
 const gr=n=>S['tr:'+n]||['','',''];
 const mark=(g,n)=>{const o=parseFloat(String(S['obj:'+n]||'').replace(',','.'));return g===''||isNaN(o)?'':+g>=o?'<span class="mk up" title="En el objetivo o por encima">▲</span>':'<span class="mk dn" title="Por debajo del objetivo">▼</span>'};
 const mini=n=>'<span class="mini">'+gr(n).map((g,i)=>`T${i+1} ${g===''?'–':String(g).replace('.',',')}${mark(g,n)}`).join(' &nbsp; ')+'</span>';
@@ -128,7 +132,7 @@ return `<section class="exam"><h2>Próximo examen</h2><b>${n||'Hoy'}</b><span>${
 function box(k,title,hint,type){const t=iso(new Date());
 return `<section><h2>${title}</h2>`+list(k).map((x,i)=>{const on=type=='habit'?x.d==t:x.ok;
 return type=='subj'?`<div class="r"><span>${esc(x.t)}</span><b>${+x.p||0}%</b><button class="x" data-del="${k}|${i}" aria-label="Borrar">×</button></div><input type="range" style="width:100%" step="5" value="${+x.p||0}" data-p="${i}" aria-label="Temario dominado">`
-:`<div class="r ${type=='habit'&&rest(x,new Date())?'off ':''}${on?'done':''} ${k.startsWith('ev:')?'ev tg-'+(x.tag||'evento'):''}"><input type="checkbox" ${on?'checked':''} data-c="${k}|${i}|${type||''}">${k.startsWith('ev:')?`<button class="dot tg-${x.tag||'evento'}" data-cy="${k}|${i}" aria-label="Cambiar etiqueta: ${TAGS[x.tag]||'ninguna'}"></button>`:''}<span>${esc(x.t)}</span><button class="x" data-del="${k}|${i}" aria-label="Borrar">×</button></div>`}).join('')+`<input type="text" data-add="${k}" placeholder="${hint} (Enter)"></section>`}
+:`<div class="r ${type=='habit'&&rest(x,new Date())?'off ':''}${on?'done':''} ${k.startsWith('ev:')?'ev tg-'+(x.tag||'evento'):''}"><input type="checkbox" ${on?'checked':''} data-c="${k}|${i}|${type||''}">${k.startsWith('ev:')?`<button class="dot tg-${x.tag||'evento'}" data-cy="${k}|${i}" aria-label="Cambiar etiqueta: ${TAGS[x.tag]||'ninguna'}"></button>`:''}<span>${esc(x.t)}${x.s?` <small>· ${esc(x.s)}</small>`:''}</span><button class="x" data-del="${k}|${i}" aria-label="Borrar">×</button></div>`}).join('')+`<input type="text" data-add="${k}" placeholder="${hint} (Enter)"></section>`}
 const ST=['Pendiente','Empezado','Repasado','Dominado'];
 const topics=n=>list('tm:'+n);
 const pct=a=>a.length?Math.round(a.reduce((s,x)=>s+(+x.s||0),0)/(a.length*3)*100):0;
@@ -136,8 +140,19 @@ const avg=n=>{const a=list('nt:'+n);return a.length?(a.reduce((s,x)=>s+x.g,0)/a.
 const bar=p=>`<div class="bar"><i style="width:${p}%"></i></div>`;
 const total=()=>list('subj').flatMap(x=>topics(x.t));
 const stats=()=>{const a=total(),c=list('cuidado'),t=iso(new Date());return `<div class="stats"><div><b>${days()}</b>días para la PAU</div><div><b>${pct(a)}%</b>del temario</div><div><b>${a.filter(x=>x.s!=3).length}</b>temas por dominar</div><div><b>${c.filter(x=>x.d==t).length}/${c.length}</b>tasks de hoy</div></div>`};
+let curSub='';document.addEventListener('change',e=>{if(e.target.dataset.subsel!==undefined)curSub=e.target.value});
+const COL=['#ffb3c1','#bfe3ff','#c9f0d2','#ffe3a8','#d9c8ff','#ffd0b0','#b8ece6','#f6c6f0','#e2eea8'];
+const ico=p=>`<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">${p}</svg>`,CL='<path d="M7 15h10a3.5 3.5 0 000-7 5 5 0 00-9.6 1A3 3 0 007 15z"/>';
+const WX={sun:['al día','<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>'],cloud:['algo pendiente',CL],rain:['pide atención',CL+'<path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>']};
+const evs=()=>Object.keys(S).filter(k=>k.startsWith('ev:')).sort().flatMap(k=>list(k).map(x=>({...x,day:k.slice(3)})));
+const daysTo=d=>Math.round((Date.parse(d)-Date.parse(iso(new Date())))/864e5);
+function card(x,i){const c=COL[i%COL.length],m=new Date();m.setDate(m.getDate()-(m.getDay()+6)%7);const a=iso(m);m.setDate(m.getDate()+6);const b=iso(m);
+const all=evs().filter(e=>e.s==x.t&&(e.tag=='tarea'||e.tag=='entrega')),it=all.filter(e=>e.day<=b&&(!e.ok||e.day>=a)),left=it.filter(e=>!e.ok),w=left.some(e=>daysTo(e.day)<=1)?'rain':left.length?'cloud':'sun';
+return `<button class="card sc" data-s="${i}" style="--c:${c}"><span class="sh"><b>${esc(x.t)}</b><span title="${WX[w][0]}" aria-label="${WX[w][0]}">${ico(WX[w][1])}</span></span>${it.length?`<span class="jars">${it.map(e=>`<i class="${e.ok?'ok':''}"></i>`).join('')}</span><span>${it.length-left.length} de ${it.length} hechas</span>`:'<span class="jars"><span class="ln"></span>✓</span><span>Nada pendiente</span>'}<small>${pct(topics(x.t))}% del temario · media ${avg(x.t)}${W[x.t]||''}</small>${mini(x.t)}</button>`}
+function exams(){const a=evs().filter(e=>e.tag=='examen'&&!e.ok&&daysTo(e.day)>=0).slice(0,4);
+return '<section class="exs"><h2>Próximos exámenes</h2>'+(a.length?a.map(e=>{const n=daysTo(e.day),tp=e.s?topics(e.s):[];return `<div class="ex"><b>${n||'Hoy'}</b><small>${n?(n==1?'día':'días'):''}</small><span>${esc(e.t)}${e.s?' · '+esc(e.s):''}</span><span class="pts" role="img" aria-label="${tp.filter(t=>t.s==3).length} de ${tp.length} temas dominados">${tp.map(t=>`<i class="${t.s==3?'ok':''}"></i>`).join('')}</span></div>`}).join(''):'<p>Ninguno apuntado</p>')+'</section>'}
 function study(){
-if(sub===null)return head('Selectividad','PAU ordinaria en Cataluña: 1, 2 y 3 de junio de 2027. Entra en una materia para añadir temas, notas y apuntes.')+stats()+bar(pct(total()))+'<div class="g gap">'+list('subj').map((x,i)=>`<button class="card" data-s="${i}"><b>${esc(x.t)}</b>${bar(pct(topics(x.t)))}${pct(topics(x.t))}% · ${topics(x.t).length} temas · media ${avg(x.t)}${W[x.t]||''}${mini(x.t)}</button>`).join('')+'</div><div class="g"><section><input type="text" data-add="subj" placeholder="Nueva materia (Enter)"></section>'+box('estudio','Simulacros y pendientes','Ej.: simulacro de Historia')+'</div>';
+if(sub===null)return head('Bachillerato','PAU ordinaria en Cataluña: 1, 2 y 3 de junio de 2027. Entra en una materia para añadir temas, notas y apuntes.')+stats()+bar(pct(total()))+exams()+'<div class="g gap">'+list('subj').map(card).join('')+'</div><div class="g"><section><input type="text" data-add="subj" placeholder="Nueva materia (Enter)"></section>'+box('estudio','Simulacros y pendientes','Ej.: simulacro de Historia')+'</div>';
 const n=sub,k=esc('tm:'+n),g=S['obj:'+n]||'';
 return '<button data-back="1">‹ Todas las materias</button>'+head(esc(n),pct(topics(n))+'% dominado')+bar(pct(topics(n)))+tri(n)+'<div class="g gap"><section><h2>Temas</h2>'+(topics(n).map((x,i)=>`<div class="r"><span>${esc(x.t)}</span><select data-st="${i}" aria-label="Estado">${ST.map((s,j)=>`<option value="${j}" ${j==(+x.s||0)?'selected':''}>${s}</option>`).join('')}</select><button data-n="${i}">Apuntes</button><button class="x" data-del="${k}|${i}" aria-label="Borrar">×</button></div>`).join('')||'<p>Añade el primer tema que hayas dado.</p>')+`<input type="text" data-add="${k}" placeholder="Nuevo tema (Enter)"></section>`+
 `<section><h2>Notas</h2><p>Media: ${avg(n)}${g?' · Objetivo: '+esc(g):''}</p>`+list('nt:'+n).map((x,i)=>`<div class="r"><span>${esc(x.t)}</span><b>${x.g}</b><button class="x" data-del="${esc('nt:'+n)}|${i}" aria-label="Borrar">×</button></div>`).join('')+`<input type="text" id="en" placeholder="Examen o trabajo"><input type="text" id="eg" inputmode="decimal" placeholder="Nota (0 a 10)"><p></p><button class="btn" data-grade="1">Guardar nota</button></section>`+box('er:'+n,'Registro de errores','¿En qué has fallado?')+'</div>'+
